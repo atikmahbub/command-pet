@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { spawnSync } from "bun";
 import { readGitState } from "./git";
 import { judge, type Mood } from "./mood";
 import { art, label } from "./art";
@@ -10,31 +11,62 @@ const c = (code: string, s: string) => (useColor ? `${ESC}[${code}m${s}${ESC}[0m
 const dim = (s: string) => c("2", s);
 
 const MOOD_COLOR: Record<Mood, string> = {
-  happy: "32",     // green
-  neutral: "37",   // white
-  annoyed: "33",   // yellow
-  sulking: "34",   // blue
-  panicked: "1;31" // bold red
-  ,
-  lost: "35",      // magenta
+  happy: "32",      // green
+  neutral: "37",    // white
+  annoyed: "33",    // yellow
+  sulking: "34",    // blue
+  panicked: "1;31", // bold red
+  lost: "35",       // magenta
 };
 
-const state = readGitState();
+/** Read git, judge it, draw the pet. */
+function showPet() {
+  const verdict = judge(readGitState());
+  const line = roast(verdict.mood);
+  const color = MOOD_COLOR[verdict.mood];
 
-if (process.argv.includes("--state")) {
+  console.log();
+  for (const l of art(verdict.mood).split("\n")) console.log(c(color, l));
+  console.log();
+  console.log(`  gitpet is ${c(color, label(verdict.mood))}`);
+  console.log(dim(`  ${verdict.because}`));
+  if (line) console.log(`  ${c("3", line)}`);
+  console.log();
+}
+
+/**
+ * Commands worth an opinion. `add`, `status`, `log` and friends fall through
+ * silently -- a cat after every `git status` stops being funny fast.
+ * Add to this set if you want the pet to be chattier.
+ */
+const REACTS_TO = new Set([
+  "commit", "push", "pull", "merge", "rebase", "reset",
+  "checkout", "switch", "revert", "cherry-pick", "am", "fetch", "clone",
+]);
+
+const args = process.argv.slice(2);
+
+if (args[0] === "--state") {
+  const state = readGitState();
   console.log(JSON.stringify({ state, verdict: judge(state) }, null, 2));
   process.exit(0);
 }
 
-const verdict = judge(state);
-const line = roast(verdict.mood);
-
-console.log();
-for (const l of art(verdict.mood).split("\n")) {
-  console.log(c(MOOD_COLOR[verdict.mood], l));
+if (args.length === 0) {
+  showPet();
+  process.exit(0);
 }
-console.log();
-console.log(`  gitpet is ${c(MOOD_COLOR[verdict.mood], label(verdict.mood))}`);
-console.log(dim(`  ${verdict.because}`));
-if (line) console.log(`  ${c("3", line)}`);
-console.log();
+
+// Anything else is a git command: run it for real, then let the pet react.
+// stdio is inherited so editors, pagers and prompts all still work.
+const result = spawnSync(["git", ...args], {
+  stdin: "inherit",
+  stdout: "inherit",
+  stderr: "inherit",
+});
+
+// Only react if git actually succeeded -- a cheerful cat after a failed push
+// would be worse than no cat.
+if (result.exitCode === 0 && REACTS_TO.has(args[0]!)) showPet();
+
+process.exit(result.exitCode);

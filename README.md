@@ -54,3 +54,21 @@ without staging a repo into a particular condition.
     gitpet --state    # dump the raw GitState + verdict as JSON
 
 Set `NO_COLOR=1` to drop the ANSI colors.
+
+## As a git wrapper
+
+Any arguments gitpet does not recognise are handed straight to git, and the pet
+reacts afterwards:
+
+    gitpet commit -m "wip"     # commits for real, then the cat judges it
+    gitpet push
+    gitpet rebase -i HEAD~3
+
+stdio is inherited, so editors, pagers and prompts work normally. The exit code
+is git's own, and a failed command gets no cat. Only state-changing commands get
+a reaction -- see `REACTS_TO` in `src/index.ts`; `add`, `status` and `log` pass
+through silently.
+
+If you want this everywhere, alias it:
+
+    alias git=gitpet           # in .zshrc
