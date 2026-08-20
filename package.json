@@ -1,0 +1,17 @@
+{
+  "name": "gitpet",
+  "version": "0.1.0",
+  "description": "A tiny ASCII creature that judges your git habits.",
+  "type": "module",
+  "bin": {
+    "gitpet": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "state": "bun run src/index.ts --state"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.14",
+    "typescript": "^7.0.2"
+  }
+}
